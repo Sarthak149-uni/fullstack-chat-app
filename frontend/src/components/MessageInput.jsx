@@ -1,7 +1,8 @@
-import { useRef, useState } from "react";
+import { useRef, useState, useEffect, useCallback } from "react";
 import { useChatStore } from "../store/useChatStore";
-import { Image, Send, X, Paperclip, FileText, Loader2 } from "lucide-react";
+import { Image, Send, X, Paperclip, FileText, Loader2, Smile } from "lucide-react";
 import toast from "react-hot-toast";
+import EmojiPicker from "./EmojiPicker";
 
 function formatFileSize(bytes) {
   if (!bytes) return "0 B";
@@ -14,12 +15,59 @@ function formatFileSize(bytes) {
 const MessageInput = () => {
   const [text, setText] = useState("");
   const [imagePreview, setImagePreview] = useState(null);
-  const [fileAttachment, setFileAttachment] = useState(null); // { file, name, size, type }
+  const [fileAttachment, setFileAttachment] = useState(null);
   const [isSending, setIsSending] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
+  const [showEmojiPicker, setShowEmojiPicker] = useState(false);
   const fileInputRef = useRef(null);
   const attachmentInputRef = useRef(null);
-  const { sendMessage, sendFile } = useChatStore();
+  const inputRef = useRef(null);
+  const typingTimeoutRef = useRef(null);
+  const {
+    sendMessage,
+    sendFile,
+    editingMessage,
+    setEditingMessage,
+    editMessage,
+    emitTyping,
+  } = useChatStore();
+
+  // Handle edit mode
+  useEffect(() => {
+    if (editingMessage) {
+      setText(editingMessage.text || "");
+      inputRef.current?.focus();
+    }
+  }, [editingMessage]);
+
+  // Typing indicator with debounce
+  const handleTyping = useCallback(
+    (value) => {
+      setText(value);
+
+      if (!editingMessage) {
+        emitTyping(true);
+
+        if (typingTimeoutRef.current) {
+          clearTimeout(typingTimeoutRef.current);
+        }
+        typingTimeoutRef.current = setTimeout(() => {
+          emitTyping(false);
+        }, 1500);
+      }
+    },
+    [emitTyping, editingMessage]
+  );
+
+  // Cleanup typing timeout on unmount
+  useEffect(() => {
+    return () => {
+      if (typingTimeoutRef.current) {
+        clearTimeout(typingTimeoutRef.current);
+        emitTyping(false);
+      }
+    };
+  }, [emitTyping]);
 
   const handleImageChange = (e) => {
     const file = e.target.files[0];
@@ -69,35 +117,52 @@ const MessageInput = () => {
     if (attachmentInputRef.current) attachmentInputRef.current.value = "";
   };
 
+  const cancelEdit = () => {
+    setEditingMessage(null);
+    setText("");
+  };
+
+  const handleEmojiSelect = (emoji) => {
+    setText((prev) => prev + emoji);
+    inputRef.current?.focus();
+  };
+
   const handleSendMessage = async (e) => {
     e.preventDefault();
     if (!text.trim() && !imagePreview && !fileAttachment) return;
     if (isSending) return;
+
+    // Handle edit mode
+    if (editingMessage) {
+      if (!text.trim()) return;
+      await editMessage(editingMessage._id, text.trim());
+      setText("");
+      emitTyping(false);
+      return;
+    }
 
     setIsSending(true);
     setUploadProgress(0);
 
     try {
       if (fileAttachment) {
-        // Send as multipart file upload
         await sendFile(fileAttachment.file, text.trim(), (progress) => {
           setUploadProgress(progress);
         });
       } else {
-        // Send as regular message (text + optional image)
         await sendMessage({
           text: text.trim(),
           image: imagePreview,
         });
       }
 
-      // Clear form
       setText("");
       setImagePreview(null);
       setFileAttachment(null);
       setUploadProgress(0);
       if (fileInputRef.current) fileInputRef.current.value = "";
       if (attachmentInputRef.current) attachmentInputRef.current.value = "";
+      emitTyping(false);
     } catch (error) {
       console.error("Failed to send message:", error);
     } finally {
@@ -109,6 +174,23 @@ const MessageInput = () => {
 
   return (
     <div className="p-4 w-full border-t border-base-content/5 bg-base-100">
+      {/* Edit mode banner */}
+      {editingMessage && (
+        <div className="mb-2 flex items-center gap-2 px-3 py-2 bg-primary/5 rounded-xl border border-primary/10 fade-in-up">
+          <div className="flex-1 min-w-0">
+            <p className="text-xs font-medium text-primary">Editing message</p>
+            <p className="text-xs text-base-content/50 truncate">{editingMessage.text}</p>
+          </div>
+          <button
+            onClick={cancelEdit}
+            className="btn btn-ghost btn-xs btn-circle"
+            type="button"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+
       {/* Image preview */}
       {imagePreview && (
         <div className="mb-3 flex items-center gap-2 fade-in-up">
@@ -181,13 +263,14 @@ const MessageInput = () => {
       <form onSubmit={handleSendMessage} className="flex items-center gap-2">
         <div className="flex-1 flex gap-2">
           <input
+            ref={inputRef}
             type="text"
             className="w-full input input-bordered rounded-xl input-sm sm:input-md 
               bg-base-200/50 border-base-content/5 focus:border-primary/30
               placeholder:text-base-content/30"
-            placeholder="Type a message..."
+            placeholder={editingMessage ? "Edit your message..." : "Type a message..."}
             value={text}
-            onChange={(e) => setText(e.target.value)}
+            onChange={(e) => handleTyping(e.target.value)}
           />
 
           {/* Hidden file inputs */}
@@ -205,28 +288,51 @@ const MessageInput = () => {
             onChange={handleFileAttachment}
           />
 
+          {/* Emoji picker button */}
+          <div className="relative hidden sm:flex">
+            <button
+              type="button"
+              className={`btn btn-circle btn-ghost
+                ${showEmojiPicker ? "text-primary" : "text-base-content/30 hover:text-base-content/50"}
+                hover:bg-base-content/5 transition-all duration-200`}
+              onClick={() => setShowEmojiPicker(!showEmojiPicker)}
+            >
+              <Smile size={20} />
+            </button>
+            {showEmojiPicker && (
+              <EmojiPicker
+                onSelect={handleEmojiSelect}
+                onClose={() => setShowEmojiPicker(false)}
+              />
+            )}
+          </div>
+
           {/* File attachment button */}
-          <button
-            type="button"
-            className={`hidden sm:flex btn btn-circle btn-ghost
-                     ${fileAttachment ? "text-primary" : "text-base-content/30 hover:text-base-content/50"}
-                     hover:bg-base-content/5 transition-all duration-200`}
-            onClick={() => attachmentInputRef.current?.click()}
-            title="Attach file (up to 100MB)"
-          >
-            <Paperclip size={20} />
-          </button>
+          {!editingMessage && (
+            <button
+              type="button"
+              className={`hidden sm:flex btn btn-circle btn-ghost
+                       ${fileAttachment ? "text-primary" : "text-base-content/30 hover:text-base-content/50"}
+                       hover:bg-base-content/5 transition-all duration-200`}
+              onClick={() => attachmentInputRef.current?.click()}
+              title="Attach file (up to 100MB)"
+            >
+              <Paperclip size={20} />
+            </button>
+          )}
 
           {/* Image button */}
-          <button
-            type="button"
-            className={`hidden sm:flex btn btn-circle btn-ghost
-                     ${imagePreview ? "text-primary" : "text-base-content/30 hover:text-base-content/50"}
-                     hover:bg-base-content/5 transition-all duration-200`}
-            onClick={() => fileInputRef.current?.click()}
-          >
-            <Image size={20} />
-          </button>
+          {!editingMessage && (
+            <button
+              type="button"
+              className={`hidden sm:flex btn btn-circle btn-ghost
+                       ${imagePreview ? "text-primary" : "text-base-content/30 hover:text-base-content/50"}
+                       hover:bg-base-content/5 transition-all duration-200`}
+              onClick={() => fileInputRef.current?.click()}
+            >
+              <Image size={20} />
+            </button>
+          )}
         </div>
 
         {/* Send button */}

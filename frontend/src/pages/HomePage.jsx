@@ -1,11 +1,20 @@
 import { useChatStore } from "../store/useChatStore";
+import { useGroupStore } from "../store/useGroupStore";
 
 import Sidebar from "../components/Sidebar";
 import NoChatSelected from "../components/NoChatSelected";
 import ChatContainer from "../components/ChatContainer";
+import GroupChatContainer from "../components/GroupChatContainer";
 
 const HomePage = () => {
   const { selectedUser } = useChatStore();
+  const { selectedGroup } = useGroupStore();
+
+  const renderContent = () => {
+    if (selectedGroup) return <GroupChatContainer />;
+    if (selectedUser) return <ChatContainer />;
+    return <NoChatSelected />;
+  };
 
   return (
     <div className="h-screen bg-base-200">
@@ -14,8 +23,7 @@ const HomePage = () => {
           h-[calc(100vh-8rem)] border border-base-content/5 overflow-hidden">
           <div className="flex h-full rounded-2xl overflow-hidden">
             <Sidebar />
-
-            {!selectedUser ? <NoChatSelected /> : <ChatContainer />}
+            {renderContent()}
           </div>
         </div>
       </div>

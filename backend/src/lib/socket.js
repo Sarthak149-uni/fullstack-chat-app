@@ -1,6 +1,7 @@
 import { Server } from "socket.io";
 import http from "http";
 import express from "express";
+import Group from "../models/group.model.js";
 
 const app = express();
 const server = http.createServer(app);
@@ -30,6 +31,33 @@ io.on("connection", (socket) => {
 
   // io.emit() is used to send events to all the connected clients
   io.emit("getOnlineUsers", Object.keys(userSocketMap));
+
+  // Join all user's group rooms
+  if (userId) {
+    Group.find({ members: userId })
+      .then((groups) => {
+        groups.forEach((group) => {
+          socket.join(`group:${group._id}`);
+        });
+      })
+      .catch((err) => console.log("Error joining group rooms:", err.message));
+  }
+
+  // ─── Typing Indicator Events ──────────────────────────────────
+
+  socket.on("typing:start", ({ to }) => {
+    const receiverSocketId = userSocketMap[to];
+    if (receiverSocketId) {
+      io.to(receiverSocketId).emit("typing:start", { from: userId });
+    }
+  });
+
+  socket.on("typing:stop", ({ to }) => {
+    const receiverSocketId = userSocketMap[to];
+    if (receiverSocketId) {
+      io.to(receiverSocketId).emit("typing:stop", { from: userId });
+    }
+  });
 
   // ─── WebRTC Signaling Events ─────────────────────────────────
 

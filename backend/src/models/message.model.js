@@ -10,7 +10,10 @@ const messageSchema = new mongoose.Schema(
     receiverId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
-      required: true,
+    },
+    groupId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Group",
     },
     text: {
       type: String,
@@ -23,6 +26,20 @@ const messageSchema = new mongoose.Schema(
       name: { type: String },
       size: { type: Number },
       type: { type: String },
+    },
+    read: {
+      type: Boolean,
+      default: false,
+    },
+    readBy: [
+      {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "User",
+      },
+    ],
+    edited: {
+      type: Boolean,
+      default: false,
     },
   },
   { timestamps: true }

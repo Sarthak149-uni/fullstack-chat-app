@@ -1,15 +1,28 @@
-import { X, Phone, Video, MoreVertical } from "lucide-react";
+import { X, Phone, Video, MoreVertical, Trash2 } from "lucide-react";
 import { useAuthStore } from "../store/useAuthStore";
 import { useChatStore } from "../store/useChatStore";
 import { useCallStore } from "../store/useCallStore";
+import { useState, useRef, useEffect } from "react";
 import toast from "react-hot-toast";
 
 const ChatHeader = () => {
   const { selectedUser, setSelectedUser } = useChatStore();
   const { onlineUsers } = useAuthStore();
   const { initiateCall, callStatus } = useCallStore();
+  const [showMenu, setShowMenu] = useState(false);
+  const menuRef = useRef(null);
 
   const isOnline = onlineUsers.includes(selectedUser._id);
+
+  useEffect(() => {
+    const handleClickOutside = (e) => {
+      if (menuRef.current && !menuRef.current.contains(e.target)) {
+        setShowMenu(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
 
   const handleCall = (type) => {
     if (!isOnline) {
@@ -21,6 +34,13 @@ const ChatHeader = () => {
       return;
     }
     initiateCall(selectedUser, type);
+  };
+
+  const handleClearChat = () => {
+    // Clear messages from local state only (no backend call to preserve for other user)
+    useChatStore.setState({ messages: [] });
+    setShowMenu(false);
+    toast.success("Chat cleared locally");
   };
 
   return (
@@ -77,10 +97,31 @@ const ChatHeader = () => {
           >
             <Video className="w-4 h-4" />
           </button>
-          <button className="btn btn-ghost btn-sm btn-circle text-base-content/40 
-            hover:text-base-content/70 hover:bg-base-content/5">
-            <MoreVertical className="w-4 h-4" />
-          </button>
+
+          {/* More options dropdown */}
+          <div className="relative" ref={menuRef}>
+            <button
+              onClick={() => setShowMenu(!showMenu)}
+              className="btn btn-ghost btn-sm btn-circle text-base-content/40 
+                hover:text-base-content/70 hover:bg-base-content/5"
+            >
+              <MoreVertical className="w-4 h-4" />
+            </button>
+            {showMenu && (
+              <div className="absolute right-0 top-full mt-1 w-44 bg-base-100 rounded-xl shadow-xl
+                border border-base-content/10 py-1 z-50 fade-in-up">
+                <button
+                  onClick={handleClearChat}
+                  className="w-full px-3 py-2 text-left text-sm flex items-center gap-2
+                    hover:bg-base-content/5 text-error transition-colors"
+                >
+                  <Trash2 className="w-4 h-4" />
+                  Clear chat
+                </button>
+              </div>
+            )}
+          </div>
+
           <div className="w-px h-6 bg-base-content/10 mx-1" />
           <button 
             onClick={() => setSelectedUser(null)}

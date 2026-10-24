@@ -93,6 +93,16 @@ const LoginPage = () => {
               </div>
             </div>
 
+            {/* Forgot password link */}
+            <div className="flex justify-end">
+              <Link
+                to="/reset-password"
+                className="text-xs text-primary/70 hover:text-primary font-medium hover:underline underline-offset-4 transition-all"
+              >
+                Forgot password?
+              </Link>
+            </div>
+
             <button 
               type="submit" 
               className="btn btn-primary w-full h-12 text-base font-semibold

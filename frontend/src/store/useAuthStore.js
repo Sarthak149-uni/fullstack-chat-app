@@ -122,18 +122,54 @@ export const useAuthStore = create((set, get) => ({
       set({ onlineUsers: userIds });
     });
 
+    // Request browser notification permission
+    if ("Notification" in window && Notification.permission === "default") {
+      Notification.requestPermission();
+    }
+
+    // Global notification handler for new messages
+    socket.on("newMessage", (newMessage) => {
+      if ("Notification" in window && Notification.permission === "granted" && document.hidden) {
+        import("./useChatStore.js").then(({ useChatStore }) => {
+          const users = useChatStore.getState().users;
+          const sender = users.find((u) => u._id === newMessage.senderId);
+          new Notification(sender?.fullName || "New Message", {
+            body: newMessage.text || "Sent an attachment",
+            icon: sender?.profilePic || "/avatar.png",
+            tag: `msg-${newMessage.senderId}`,
+          });
+        }).catch(() => {});
+      }
+    });
+
     // Subscribe to call events after socket is connected
     // Dynamic import to avoid circular dependency
     import("./useCallStore.js").then(({ useCallStore }) => {
       useCallStore.getState().subscribeToCallEvents();
     });
+
+    // Subscribe to group events
+    import("./useGroupStore.js").then(({ useGroupStore }) => {
+      const groupStore = useGroupStore.getState();
+      socket.on("group:created", (group) => groupStore.handleGroupCreated(group));
+      socket.on("group:updated", (group) => groupStore.handleGroupUpdated(group));
+      socket.on("group:deleted", (data) => groupStore.handleGroupDeleted(data));
+    }).catch(() => {});
   },
+
   disconnectSocket: () => {
     if (get().socket?.connected) {
       // Unsubscribe from call events before disconnecting
       import("./useCallStore.js").then(({ useCallStore }) => {
         useCallStore.getState().unsubscribeFromCallEvents();
       }).catch(() => {});
+
+      const socket = get().socket;
+      socket.off("group:created");
+      socket.off("group:updated");
+      socket.off("group:deleted");
+      socket.off("newMessage");
+
       get().socket.disconnect();
     }
   },

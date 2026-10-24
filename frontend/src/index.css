@@ -261,3 +261,65 @@
   75% { content: '...'; }
   100% { content: ''; }
 }
+
+/* ─── Lightbox ──────────────────────────────────────────────── */
+@keyframes lightbox-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.lightbox-overlay {
+  animation: lightbox-in 0.2s ease-out forwards;
+}
+
+/* ─── Emoji Picker ──────────────────────────────────────────── */
+@keyframes picker-pop {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.picker-pop {
+  animation: picker-pop 0.2s ease-out forwards;
+}
+
+/* ─── Modal ─────────────────────────────────────────────────── */
+@keyframes modal-backdrop-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes modal-content-in {
+  from {
+    opacity: 0;
+    transform: scale(0.95) translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.modal-backdrop {
+  animation: modal-backdrop-in 0.2s ease-out forwards;
+}
+
+.modal-content {
+  animation: modal-content-in 0.25s ease-out forwards;
+}
+
+/* ─── Read receipt animation ────────────────────────────────── */
+@keyframes check-pop {
+  from { transform: scale(0); }
+  to { transform: scale(1); }
+}
+
+.check-pop {
+  animation: check-pop 0.2s ease-out forwards;
+}
+

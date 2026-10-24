@@ -3,12 +3,25 @@ import toast from "react-hot-toast";
 import { axiosInstance } from "../lib/axios";
 import { useAuthStore } from "./useAuthStore";
 
+// Module-level handler references for safe socket cleanup
+let _chatMessageHandler = null;
+let _messageDeletedHandler = null;
+let _messageEditedHandler = null;
+let _messagesReadHandler = null;
+let _typingStartHandler = null;
+let _typingStopHandler = null;
+
 export const useChatStore = create((set, get) => ({
   messages: [],
   users: [],
   selectedUser: null,
   isUsersLoading: false,
   isMessagesLoading: false,
+  isLoadingMore: false,
+  hasMoreMessages: false,
+  currentPage: 1,
+  typingUsers: {},
+  editingMessage: null,
 
   getUsers: async () => {
     set({ isUsersLoading: true });
@@ -27,10 +40,15 @@ export const useChatStore = create((set, get) => ({
   },
 
   getMessages: async (userId) => {
-    set({ isMessagesLoading: true });
+    set({ isMessagesLoading: true, currentPage: 1 });
     try {
-      const res = await axiosInstance.get(`/messages/${userId}`);
-      set({ messages: res.data });
+      const res = await axiosInstance.get(`/messages/${userId}?page=1&limit=50`);
+      set({
+        messages: res.data.messages,
+        hasMoreMessages: res.data.pagination.hasMore,
+      });
+      // Mark messages as read
+      get().markMessagesAsRead(userId);
     } catch (error) {
       const message =
         error.response?.data?.message ||
@@ -39,6 +57,24 @@ export const useChatStore = create((set, get) => ({
       toast.error(message);
     } finally {
       set({ isMessagesLoading: false });
+    }
+  },
+
+  loadMoreMessages: async (userId) => {
+    if (get().isLoadingMore || !get().hasMoreMessages) return;
+    set({ isLoadingMore: true });
+    const nextPage = get().currentPage + 1;
+    try {
+      const res = await axiosInstance.get(`/messages/${userId}?page=${nextPage}&limit=50`);
+      set({
+        messages: [...res.data.messages, ...get().messages],
+        currentPage: nextPage,
+        hasMoreMessages: res.data.pagination.hasMore,
+      });
+    } catch (error) {
+      toast.error("Failed to load more messages.");
+    } finally {
+      set({ isLoadingMore: false });
     }
   },
 
@@ -86,26 +122,137 @@ export const useChatStore = create((set, get) => ({
     }
   },
 
+  deleteMessage: async (messageId) => {
+    try {
+      await axiosInstance.delete(`/messages/${messageId}`);
+      set({
+        messages: get().messages.filter((m) => m._id !== messageId),
+      });
+      toast.success("Message deleted");
+    } catch (error) {
+      toast.error(error.response?.data?.error || "Failed to delete message");
+    }
+  },
+
+  editMessage: async (messageId, newText) => {
+    try {
+      const res = await axiosInstance.put(`/messages/${messageId}`, { text: newText });
+      set({
+        messages: get().messages.map((m) =>
+          m._id === messageId ? res.data : m
+        ),
+        editingMessage: null,
+      });
+      toast.success("Message updated");
+    } catch (error) {
+      toast.error(error.response?.data?.error || "Failed to edit message");
+    }
+  },
+
+  setEditingMessage: (message) => set({ editingMessage: message }),
+
+  markMessagesAsRead: async (senderId) => {
+    try {
+      await axiosInstance.put(`/messages/mark-read/${senderId}`);
+    } catch (error) {
+      // Silent fail for read receipts
+    }
+  },
+
+  // Typing indicators
+  emitTyping: (isTyping) => {
+    const { selectedUser } = get();
+    const socket = useAuthStore.getState().socket;
+    if (!socket || !selectedUser) return;
+
+    socket.emit(isTyping ? "typing:start" : "typing:stop", {
+      to: selectedUser._id,
+    });
+  },
+
   subscribeToMessages: () => {
     const { selectedUser } = get();
     if (!selectedUser) return;
 
     const socket = useAuthStore.getState().socket;
 
-    socket.on("newMessage", (newMessage) => {
-      const isMessageSentFromSelectedUser = newMessage.senderId === selectedUser._id;
-      if (!isMessageSentFromSelectedUser) return;
+    // Use named handler references so we can remove them individually
+    _chatMessageHandler = (newMessage) => {
+      if (newMessage.senderId === selectedUser._id) {
+        set({ messages: [...get().messages, newMessage] });
+        get().markMessagesAsRead(selectedUser._id);
+      }
+    };
 
+    _messageDeletedHandler = ({ messageId }) => {
       set({
-        messages: [...get().messages, newMessage],
+        messages: get().messages.filter((m) => m._id !== messageId),
       });
-    });
+    };
+
+    _messageEditedHandler = (updatedMessage) => {
+      set({
+        messages: get().messages.map((m) =>
+          m._id === updatedMessage._id ? updatedMessage : m
+        ),
+      });
+    };
+
+    _messagesReadHandler = ({ from }) => {
+      // Mark our sent messages to this user as read
+      const authUserId = useAuthStore.getState().authUser._id;
+      set({
+        messages: get().messages.map((m) =>
+          m.senderId === authUserId && m.receiverId === from
+            ? { ...m, read: true }
+            : m
+        ),
+      });
+    };
+
+    _typingStartHandler = ({ from }) => {
+      if (from === selectedUser._id) {
+        set({ typingUsers: { ...get().typingUsers, [from]: true } });
+      }
+    };
+
+    _typingStopHandler = ({ from }) => {
+      if (from === selectedUser._id) {
+        const updated = { ...get().typingUsers };
+        delete updated[from];
+        set({ typingUsers: updated });
+      }
+    };
+
+    socket.on("newMessage", _chatMessageHandler);
+    socket.on("messageDeleted", _messageDeletedHandler);
+    socket.on("messageEdited", _messageEditedHandler);
+    socket.on("messagesRead", _messagesReadHandler);
+    socket.on("typing:start", _typingStartHandler);
+    socket.on("typing:stop", _typingStopHandler);
   },
 
   unsubscribeFromMessages: () => {
     const socket = useAuthStore.getState().socket;
-    socket.off("newMessage");
+    if (!socket) return;
+
+    if (_chatMessageHandler) socket.off("newMessage", _chatMessageHandler);
+    if (_messageDeletedHandler) socket.off("messageDeleted", _messageDeletedHandler);
+    if (_messageEditedHandler) socket.off("messageEdited", _messageEditedHandler);
+    if (_messagesReadHandler) socket.off("messagesRead", _messagesReadHandler);
+    if (_typingStartHandler) socket.off("typing:start", _typingStartHandler);
+    if (_typingStopHandler) socket.off("typing:stop", _typingStopHandler);
+
+    _chatMessageHandler = null;
+    _messageDeletedHandler = null;
+    _messageEditedHandler = null;
+    _messagesReadHandler = null;
+    _typingStartHandler = null;
+    _typingStopHandler = null;
+
+    set({ typingUsers: {} });
   },
 
-  setSelectedUser: (selectedUser) => set({ selectedUser }),
+  setSelectedUser: (selectedUser) =>
+    set({ selectedUser, typingUsers: {}, editingMessage: null }),
 }));
