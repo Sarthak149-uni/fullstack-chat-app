@@ -38,6 +38,11 @@ const FilePreview = ({ file, compact = false }) => {
   const { icon: Icon, color, bg } = getFileIcon(file.type);
   const ext = getFileExtension(file.name);
   const isMedia = file.type?.startsWith("video/") || file.type?.startsWith("audio/");
+  // Ask Cloudinary to return attachments with Content-Disposition: attachment.
+  // This changes delivery behavior only; the asset must still be publicly deliverable. 
+  const downloadUrl = file.url.includes("/upload/")
+    ? file.url.replace("/upload/", "/upload/fl_attachment/")
+    : file.url;
 
   return (
     <div className={`rounded-xl overflow-hidden ${compact ? "max-w-[220px]" : "max-w-[280px]"}`}>
@@ -59,7 +64,7 @@ const FilePreview = ({ file, compact = false }) => {
         className={`flex items-center gap-3 p-3 ${bg} rounded-xl
           ${isMedia ? "rounded-t-none" : ""} cursor-pointer group
           hover:brightness-110 transition-all duration-200`}
-        onClick={() => window.open(file.url, "_blank")}
+        onClick={() => window.open(downloadUrl, "_blank", "noopener,noreferrer")}
       >
         <div className={`p-2 rounded-lg bg-base-100/50 shrink-0`}>
           <Icon className={`w-5 h-5 ${color}`} />
