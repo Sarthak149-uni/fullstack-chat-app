@@ -35,6 +35,7 @@ export const useCallStore = create((set, get) => ({
   localStream: null,
   remoteStream: null,
   peerConnection: null,
+  pendingIceCandidates: [],
 
   // UI toggles
   isMuted: false,
@@ -148,6 +149,7 @@ export const useCallStore = create((set, get) => ({
     if (!socket || !callUser || !localStream) return;
 
     const pc = new RTCPeerConnection(ICE_SERVERS);
+    set({ peerConnection: pc, pendingIceCandidates: [] });
 
     // Add local tracks to peer connection
     localStream.getTracks().forEach((track) => {
@@ -156,10 +158,13 @@ export const useCallStore = create((set, get) => ({
 
     // Handle remote tracks
     pc.ontrack = (event) => {
-      event.streams[0].getTracks().forEach((track) => {
-        remoteStream.addTrack(track);
-      });
-      set({ remoteStream: remoteStream });
+      const incomingTracks = event.streams?.[0]?.getTracks?.() || [event.track];
+      const currentTracks = get().remoteStream?.getTracks() || [];
+      const mergedTracks = [
+        ...currentTracks,
+        ...incomingTracks.filter((track) => !currentTracks.some((current) => current.id === track.id)),
+      ];
+      set({ remoteStream: new MediaStream(mergedTracks) });
     };
 
     // Handle ICE candidates
@@ -187,8 +192,6 @@ export const useCallStore = create((set, get) => ({
       offer: pc.localDescription,
     });
 
-    set({ peerConnection: pc });
-
     // Start call timer
     get().startCallTimer();
   },
@@ -200,6 +203,7 @@ export const useCallStore = create((set, get) => ({
     if (!socket || !localStream) return;
 
     const pc = new RTCPeerConnection(ICE_SERVERS);
+    set({ peerConnection: pc });
 
     // Add local tracks
     localStream.getTracks().forEach((track) => {
@@ -232,6 +236,7 @@ export const useCallStore = create((set, get) => ({
 
     // Set remote description and create answer
     await pc.setRemoteDescription(new RTCSessionDescription(data.offer));
+    await get().flushPendingIceCandidates();
     const answer = await pc.createAnswer();
     await pc.setLocalDescription(answer);
 
@@ -252,18 +257,38 @@ export const useCallStore = create((set, get) => ({
     if (!peerConnection) return;
 
     await peerConnection.setRemoteDescription(new RTCSessionDescription(data.answer));
+    await get().flushPendingIceCandidates();
     set({ callStatus: "connected" });
   },
 
   // ─── Handle ICE candidate ────────────────────────────────────
   handleIceCandidate: async (data) => {
     const { peerConnection } = get();
-    if (!peerConnection) return;
+    if (!peerConnection || !peerConnection.remoteDescription) {
+      set((state) => ({
+        pendingIceCandidates: [...state.pendingIceCandidates, data.candidate],
+      }));
+      return;
+    }
 
     try {
       await peerConnection.addIceCandidate(new RTCIceCandidate(data.candidate));
     } catch (error) {
       console.error("Error adding ICE candidate:", error);
+    }
+  },
+
+  flushPendingIceCandidates: async () => {
+    const { peerConnection, pendingIceCandidates } = get();
+    if (!peerConnection?.remoteDescription || pendingIceCandidates.length === 0) return;
+
+    set({ pendingIceCandidates: [] });
+    for (const candidate of pendingIceCandidates) {
+      try {
+        await peerConnection.addIceCandidate(new RTCIceCandidate(candidate));
+      } catch (error) {
+        console.error("Error applying queued ICE candidate:", error);
+      }
     }
   },
 
@@ -336,6 +361,7 @@ export const useCallStore = create((set, get) => ({
       localStream: null,
       remoteStream: null,
       peerConnection: null,
+      pendingIceCandidates: [],
       isMuted: false,
       isCameraOff: false,
       callDuration: 0,
