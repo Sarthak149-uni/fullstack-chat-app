@@ -17,7 +17,7 @@ export const useGroupStore = create((set, get) => ({
     set({ isGroupsLoading: true });
     try {
       const res = await axiosInstance.get("/groups");
-      set({ groups: res.data });
+      set({ groups: Array.isArray(res.data) ? res.data : [] });
     } catch (error) {
       toast.error(error.response?.data?.error || "Failed to load groups");
     } finally {
@@ -43,7 +43,7 @@ export const useGroupStore = create((set, get) => ({
     try {
       const res = await axiosInstance.get(`/groups/${groupId}/messages?page=1&limit=50`);
       set({
-        groupMessages: res.data.messages,
+        groupMessages: Array.isArray(res.data?.messages) ? res.data.messages : [],
         hasMoreGroupMessages: res.data.pagination.hasMore,
       });
     } catch (error) {
@@ -59,7 +59,7 @@ export const useGroupStore = create((set, get) => ({
     try {
       const res = await axiosInstance.get(`/groups/${groupId}/messages?page=${nextPage}&limit=50`);
       set({
-        groupMessages: [...res.data.messages, ...get().groupMessages],
+        groupMessages: [...(Array.isArray(res.data?.messages) ? res.data.messages : []), ...(Array.isArray(get().groupMessages) ? get().groupMessages : [])],
         currentGroupPage: nextPage,
         hasMoreGroupMessages: res.data.pagination.hasMore,
       });
@@ -73,7 +73,7 @@ export const useGroupStore = create((set, get) => ({
     if (!selectedGroup) return;
     try {
       const res = await axiosInstance.post(`/groups/${selectedGroup._id}/messages`, messageData);
-      set({ groupMessages: [...groupMessages, res.data] });
+      set({ groupMessages: [...(Array.isArray(groupMessages) ? groupMessages : []), res.data] });
     } catch (error) {
       toast.error(error.response?.data?.error || "Failed to send message");
     }
@@ -89,7 +89,7 @@ export const useGroupStore = create((set, get) => ({
 
     socket.on("group:newMessage", ({ groupId, message }) => {
       if (groupId === selectedGroup._id) {
-        set({ groupMessages: [...get().groupMessages, message] });
+        set({ groupMessages: [...(Array.isArray(get().groupMessages) ? get().groupMessages : []), message] });
       }
     });
   },
