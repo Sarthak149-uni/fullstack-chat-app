@@ -44,11 +44,22 @@ const CallModal = () => {
     }
   }, [localStream]);
 
+  const remoteAudioRef = useRef(null);
+
   useEffect(() => {
     if (remoteVideoRef.current && remoteStream) {
       remoteVideoRef.current.srcObject = remoteStream;
+      remoteVideoRef.current.play().catch((error) => {
+        console.warn("Remote video playback requires user interaction:", error);
+      });
     }
-  }, [remoteStream]);
+    if (remoteAudioRef.current && remoteStream) {
+      remoteAudioRef.current.srcObject = remoteStream;
+      remoteAudioRef.current.play().catch((error) => {
+        console.warn("Remote audio playback requires user interaction:", error);
+      });
+    }
+  }, [remoteStream, callType]);
 
   if (callStatus !== "calling" && callStatus !== "connected") return null;
 
@@ -153,6 +164,8 @@ const CallModal = () => {
         </div>
       ) : (
         /* Audio call UI */
+        <>
+        <audio ref={remoteAudioRef} autoPlay playsInline />
         <div className="flex flex-col items-center justify-center gap-6 z-10">
           <div className="relative">
             <div className="w-32 h-32 rounded-full overflow-hidden ring-4 ring-primary/20 shadow-2xl
@@ -178,6 +191,7 @@ const CallModal = () => {
             </p>
           </div>
         </div>
+        </>
       )}
 
       {/* Controls bar */}
