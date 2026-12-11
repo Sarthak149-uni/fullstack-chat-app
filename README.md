@@ -10,6 +10,19 @@ Blibb is a full-stack messaging application built with the MERN stack, Socket.IO
 
 ![Blibb application preview](frontend/public/screenshot-for-readme.png)
 
+## Application screenshots
+
+The repository includes a representative application preview. The full visual walkthrough covers:
+
+- Login and account registration
+- Chat interface and theme variations
+- Group conversations
+- One-to-one messaging and file attachments
+- Outgoing and incoming voice calls
+- Active voice-call controls
+- Outgoing and incoming video calls
+
+
 ## Live deployment
 
 | Component | Deployment |
