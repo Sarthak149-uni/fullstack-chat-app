@@ -106,6 +106,9 @@ const CallModal = () => {
         )}
       </div>
 
+      {/* Keep remote audio mounted for both voice and video calls. */}
+      <audio ref={remoteAudioRef} autoPlay playsInline className="hidden" />
+
       {/* Video area */}
       {isVideoCall ? (
         <div className="relative w-full h-full flex items-center justify-center">
@@ -114,6 +117,7 @@ const CallModal = () => {
             ref={remoteVideoRef}
             autoPlay
             playsInline
+            muted
             className={`w-full h-full object-cover ${
               !isConnected ? "opacity-0" : "opacity-100"
             } transition-opacity duration-500`}
@@ -165,7 +169,6 @@ const CallModal = () => {
       ) : (
         /* Audio call UI */
         <>
-        <audio ref={remoteAudioRef} autoPlay playsInline />
         <div className="flex flex-col items-center justify-center gap-6 z-10">
           <div className="relative">
             <div className="w-32 h-32 rounded-full overflow-hidden ring-4 ring-primary/20 shadow-2xl
