@@ -33,7 +33,7 @@ const App = () => {
           <div className="w-16 h-16 rounded-2xl bg-primary/10 flex items-center justify-center">
             <Loader className="size-8 animate-spin text-primary" />
           </div>
-          <p className="text-sm text-base-content/40 font-medium">Loading Chatty...</p>
+          <p className="text-sm text-base-content/40 font-medium">Loading Blibb...</p>
         </div>
       </div>
     );
