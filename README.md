@@ -1,4 +1,4 @@
-# ✨ Full Stack Realtime Chat App ✨
+# ✨ Blibb — Real-Time Messaging App ✨
 
 ![Demo App](/frontend/public/screenshot-for-readme.png)
 
