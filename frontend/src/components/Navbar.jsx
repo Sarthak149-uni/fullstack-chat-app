@@ -19,7 +19,7 @@ const Navbar = () => {
                 shadow-sm shadow-primary/5">
                 <MessageSquare className="w-5 h-5 text-primary" />
               </div>
-              <h1 className="text-lg font-bold tracking-tight">Chatty</h1>
+              <h1 className="text-lg font-bold tracking-tight">Blibb</h1>
             </Link>
           </div>
 
