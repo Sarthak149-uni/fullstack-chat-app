@@ -156,14 +156,16 @@ export const useCallStore = create((set, get) => ({
       pc.addTrack(track, localStream);
     });
 
-    // Handle remote tracks
+    // Handle remote audio/video tracks as they arrive.
     pc.ontrack = (event) => {
-      const incomingTracks = event.streams?.[0]?.getTracks?.() || [event.track];
       const currentTracks = get().remoteStream?.getTracks() || [];
-      const mergedTracks = [
-        ...currentTracks,
-        ...incomingTracks.filter((track) => !currentTracks.some((current) => current.id === track.id)),
-      ];
+      const incomingTracks = event.streams?.[0]?.getTracks?.() || [event.track];
+      const mergedTracks = [...currentTracks];
+      for (const track of incomingTracks) {
+        if (track && !mergedTracks.some((current) => current.id === track.id)) {
+          mergedTracks.push(track);
+        }
+      }
       set({ remoteStream: new MediaStream(mergedTracks) });
     };
 
@@ -210,12 +212,16 @@ export const useCallStore = create((set, get) => ({
       pc.addTrack(track, localStream);
     });
 
-    // Handle remote tracks
+    // Handle each remote track and publish a fresh MediaStream reference.
+    // A fresh reference ensures React updates when audio/video tracks arrive separately.
     pc.ontrack = (event) => {
-      event.streams[0].getTracks().forEach((track) => {
-        remoteStream.addTrack(track);
+      const currentTracks = get().remoteStream?.getTracks() || [];
+      const incomingTrack = event.track;
+      if (!incomingTrack || currentTracks.some((track) => track.id === incomingTrack.id)) return;
+
+      set({
+        remoteStream: new MediaStream([...currentTracks, incomingTrack]),
       });
-      set({ remoteStream: remoteStream });
     };
 
     // Handle ICE candidates
