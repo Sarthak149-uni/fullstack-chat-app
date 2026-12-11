@@ -118,7 +118,7 @@ export const useChatStore = create((set, get) => ({
           },
         }
       );
-      set({ messages: [...messages, res.data] });
+      set({ messages: [...getMessageArray(messages), res.data] });
     } catch (error) {
       const message =
         error.response?.data?.message ||
@@ -192,13 +192,13 @@ export const useChatStore = create((set, get) => ({
 
     _messageDeletedHandler = ({ messageId }) => {
       set({
-        messages: get().messages.filter((m) => m._id !== messageId),
+        messages: getMessageArray(get().messages).filter((m) => m._id !== messageId),
       });
     };
 
     _messageEditedHandler = (updatedMessage) => {
       set({
-        messages: get().messages.map((m) =>
+        messages: getMessageArray(get().messages).map((m) =>
           m._id === updatedMessage._id ? updatedMessage : m
         ),
       });
@@ -208,7 +208,7 @@ export const useChatStore = create((set, get) => ({
       // Mark our sent messages to this user as read
       const authUserId = useAuthStore.getState().authUser._id;
       set({
-        messages: get().messages.map((m) =>
+        messages: getMessageArray(get().messages).map((m) =>
           m.senderId === authUserId && m.receiverId === from
             ? { ...m, read: true }
             : m
