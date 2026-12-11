@@ -3,6 +3,12 @@ import toast from "react-hot-toast";
 import { axiosInstance } from "../lib/axios";
 import { useAuthStore } from "./useAuthStore";
 
+// Normalize paginated API responses so store state is always an array.
+const getMessageArray = (data) => {
+  if (Array.isArray(data)) return data;
+  return Array.isArray(data?.messages) ? data.messages : [];
+};
+
 // Module-level handler references for safe socket cleanup
 let _chatMessageHandler = null;
 let _messageDeletedHandler = null;
@@ -44,7 +50,7 @@ export const useChatStore = create((set, get) => ({
     try {
       const res = await axiosInstance.get(`/messages/${userId}?page=1&limit=50`);
       set({
-        messages: res.data.messages,
+        messages: getMessageArray(res.data),
         hasMoreMessages: res.data.pagination.hasMore,
       });
       // Mark messages as read
@@ -67,7 +73,7 @@ export const useChatStore = create((set, get) => ({
     try {
       const res = await axiosInstance.get(`/messages/${userId}?page=${nextPage}&limit=50`);
       set({
-        messages: [...res.data.messages, ...get().messages],
+        messages: [...getMessageArray(res.data), ...getMessageArray(get().messages)],
         currentPage: nextPage,
         hasMoreMessages: res.data.pagination.hasMore,
       });
@@ -82,7 +88,7 @@ export const useChatStore = create((set, get) => ({
     const { selectedUser, messages } = get();
     try {
       const res = await axiosInstance.post(`/messages/send/${selectedUser._id}`, messageData);
-      set({ messages: [...messages, res.data] });
+      set({ messages: [...getMessageArray(messages), res.data] });
     } catch (error) {
       const message =
         error.response?.data?.message ||
@@ -126,7 +132,7 @@ export const useChatStore = create((set, get) => ({
     try {
       await axiosInstance.delete(`/messages/${messageId}`);
       set({
-        messages: get().messages.filter((m) => m._id !== messageId),
+        messages: getMessageArray(get().messages).filter((m) => m._id !== messageId),
       });
       toast.success("Message deleted");
     } catch (error) {
@@ -138,7 +144,7 @@ export const useChatStore = create((set, get) => ({
     try {
       const res = await axiosInstance.put(`/messages/${messageId}`, { text: newText });
       set({
-        messages: get().messages.map((m) =>
+        messages: getMessageArray(get().messages).map((m) =>
           m._id === messageId ? res.data : m
         ),
         editingMessage: null,
@@ -179,7 +185,7 @@ export const useChatStore = create((set, get) => ({
     // Use named handler references so we can remove them individually
     _chatMessageHandler = (newMessage) => {
       if (newMessage.senderId === selectedUser._id) {
-        set({ messages: [...get().messages, newMessage] });
+        set({ messages: [...getMessageArray(get().messages), newMessage] });
         get().markMessagesAsRead(selectedUser._id);
       }
     };
