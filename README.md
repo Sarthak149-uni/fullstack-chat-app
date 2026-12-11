@@ -8,20 +8,29 @@ Blibb is a full-stack messaging application built with the MERN stack, Socket.IO
   <a href="https://github.com/Sarthak149-uni/fullstack-chat-app"><strong>Source Code</strong></a>
 </p>
 
-![Blibb application preview](frontend/public/screenshot-for-readme.png)
-
 ## Application screenshots
 
-The repository includes a representative application preview. The full visual walkthrough covers:
+Screenshots below show the main Blibb workflows and calling interfaces.
 
-- Login and account registration
-- Chat interface and theme variations
-- Group conversations
-- One-to-one messaging and file attachments
-- Outgoing and incoming voice calls
-- Active voice-call controls
-- Outgoing and incoming video calls
+| Login | Create account |
+|---|---|
+| ![Blibb login](docs/screenshots/01-login.png) | ![Blibb create account](docs/screenshots/02-create-account.png) |
 
+| Chat interface | Group conversation |
+|---|---|
+| ![Blibb chat interface](docs/screenshots/03-chat-interface.png) | ![Blibb group conversation](docs/screenshots/04-group-conversation.png) |
+
+| Direct chat and file sharing | Outgoing voice call |
+|---|---|
+| ![Blibb direct chat and file sharing](docs/screenshots/05-direct-chat-file-sharing.png) | ![Blibb outgoing voice call](docs/screenshots/06-outgoing-voice-call.png) |
+
+| Incoming voice call | Active voice call |
+|---|---|
+| ![Blibb incoming voice call](docs/screenshots/07-incoming-voice-call.png) | ![Blibb active voice call](docs/screenshots/08-active-voice-call.png) |
+
+| Outgoing video call | Incoming video call |
+|---|---|
+| ![Blibb outgoing video call](docs/screenshots/09-outgoing-video-call.png) | ![Blibb incoming video call](docs/screenshots/10-incoming-video-call.png) |
 
 ## Live deployment
 
