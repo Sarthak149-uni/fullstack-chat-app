@@ -15,7 +15,9 @@ const ICE_SERVERS = {
     ...(import.meta.env.VITE_TURN_URL
       ? [
           {
-            urls: import.meta.env.VITE_TURN_URL,
+            // Accept one TURN URL or a comma-separated list copied from the
+            // TURN provider's ICE server instructions.
+            urls: import.meta.env.VITE_TURN_URL.split(",").map((url) => url.trim()).filter(Boolean),
             username: import.meta.env.VITE_TURN_USERNAME || "",
             credential: import.meta.env.VITE_TURN_CREDENTIAL || "",
           },
