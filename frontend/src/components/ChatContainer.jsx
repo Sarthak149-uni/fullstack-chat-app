@@ -27,6 +27,8 @@ const ChatContainer = () => {
     typingUsers,
   } = useChatStore();
   const { authUser } = useAuthStore();
+  // Keep rendering safe if an API/socket update ever supplies a non-array value.
+  const safeMessages = Array.isArray(messages) ? messages : [];
   const messageEndRef = useRef(null);
   const chatContainerRef = useRef(null);
   const [lightboxSrc, setLightboxSrc] = useState(null);
@@ -39,10 +41,10 @@ const ChatContainer = () => {
   }, [selectedUser._id, getMessages, subscribeToMessages, unsubscribeFromMessages]);
 
   useEffect(() => {
-    if (messageEndRef.current && messages) {
+    if (messageEndRef.current && safeMessages.length > 0) {
       messageEndRef.current.scrollIntoView({ behavior: "smooth" });
     }
-  }, [messages]);
+  }, [safeMessages]);
 
   const handleScroll = () => {
     if (!chatContainerRef.current || !hasMoreMessages || isLoadingMore) return;
@@ -98,14 +100,14 @@ const ChatContainer = () => {
           </div>
         )}
 
-        {messages.length === 0 && (
+        {safeMessages.length === 0 && (
           <div className="flex flex-col items-center justify-center h-full text-base-content/30">
             <p className="text-sm">No messages yet</p>
             <p className="text-xs mt-1">Say hello to start the conversation! 👋</p>
           </div>
         )}
 
-        {messages.map((message, index) => {
+        {safeMessages.map((message, index) => {
           const isOwn = message.senderId === authUser._id;
 
           return (
