@@ -22,7 +22,7 @@ const NoChatSelected = () => {
 
         {/* Welcome Text */}
         <div className="space-y-3">
-          <h2 className="text-2xl font-bold tracking-tight">Welcome to Chatty!</h2>
+          <h2 className="text-2xl font-bold tracking-tight">Welcome to Blibb!</h2>
           <p className="text-base-content/50 leading-relaxed">
             Select a conversation from the sidebar to start chatting
           </p>
